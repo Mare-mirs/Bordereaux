@@ -5,11 +5,22 @@ import os
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 IS_ANDROID = "ANDROID_ARGUMENT" in os.environ or "ANDROID_PRIVATE" in os.environ
 NOM_DOSSIER_PUBLIC = "BordereauxDjidja"
-ENTETE = os.path.join(BASE_DIR, "ressources", "entete.docx")
+
+
+def _trouver_entete():
+    """entete.docx dans ressources/ ou, à défaut, à la racine du dépôt."""
+    for rel in (("ressources", "entete.docx"), ("entete.docx",)):
+        p = os.path.join(BASE_DIR, *rel)
+        if os.path.exists(p):
+            return p
+    return os.path.join(BASE_DIR, "ressources", "entete.docx")
+
+
+ENTETE = _trouver_entete()
 
 
 def ressource(relatif):
-    """Chemin absolu d'une ressource embarquée (assets/..., logo_mairie.png...)."""
+    """Chemin absolu d'une ressource embarquée (logo_mairie.png, icone.png...)."""
     return os.path.join(BASE_DIR, relatif)
 
 
