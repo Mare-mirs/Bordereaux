@@ -8,9 +8,14 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      - name: Désactiver IPv6 (évite « Network is unreachable »)
+        run: |
+          sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1
+          sudo sysctl -w net.ipv6.conf.default.disable_ipv6=1
 
       - uses: actions/setup-python@v5
         with:
@@ -37,8 +42,14 @@ jobs:
           key: buildozer-${{ hashFiles('buildozer.spec') }}
           restore-keys: buildozer-
 
-      - name: Compiler l'APK
-        run: buildozer -v android debug
+      - name: Compiler l'APK (3 essais)
+        run: |
+          for i in 1 2 3; do
+            buildozer -v android debug && exit 0
+            echo "Échec de l'essai $i, nouvelle tentative dans 20 s..."
+            sleep 20
+          done
+          exit 1
 
       - name: Publier l'APK
         uses: actions/upload-artifact@v4
