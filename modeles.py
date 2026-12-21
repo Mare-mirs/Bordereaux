@@ -39,21 +39,21 @@ REFERENCES_SUFFIXES = [
 # --------------------------------------------------------------- Destinataires
 # titre = ligne après « A » ; attention = ligne facultative ; ville = en gras
 DESTINATAIRES = [
-    {"nom": "Trésorier Communal (Djidja)",
+    {"id": "tresorier-communal", "nom": "Trésorier Communal (Djidja)",
      "titre": "Monsieur le Trésorier Communal.", "attention": "", "ville": "Djidja"},
-    {"nom": "Contrôleur Financier du Zou (Abomey)",
+    {"id": "controleur-financier", "nom": "Contrôleur Financier du Zou (Abomey)",
      "titre": "Monsieur le Contrôleur Financier du Département du Zou.",
      "attention": "", "ville": "ABOMEY"},
-    {"nom": "Chef d'Agence CNSS Zou (Abomey)",
+    {"id": "chef-agence-cnss", "nom": "Chef d'Agence CNSS Zou (Abomey)",
      "titre": "Monsieur le Chef d'Agence CNSS Zou", "attention": "", "ville": "ABOMEY"},
-    {"nom": "Préfet du Zou (Abomey)",
+    {"id": "prefet-zou", "nom": "Préfet du Zou (Abomey)",
      "titre": "Monsieur le Préfet du département du Zou", "attention": "", "ville": "ABOMEY"},
-    {"nom": "Préfet du Zou - Chef service RH (Abomey)",
+    {"id": "prefet-zou-rh", "nom": "Préfet du Zou - Chef service RH (Abomey)",
      "titre": "Monsieur le Préfet départemental du Zou",
      "attention": "Chef service des Ressources Humaines", "ville": "ABOMEY"},
-    {"nom": "Maire de Djidja",
+    {"id": "maire-djidja", "nom": "Maire de Djidja",
      "titre": "Monsieur le Maire de la commune", "attention": "", "ville": "DJIDJA"},
-    {"nom": "Receveur Auxiliaire des Impôts (Djidja)",
+    {"id": "receveur-impots", "nom": "Receveur Auxiliaire des Impôts (Djidja)",
      "titre": "Monsieur le Receveur Auxiliaire des Impôts.", "attention": "", "ville": "Djidja"},
 ]
 
@@ -90,11 +90,11 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
 LIEU_PAR_DEFAUT = "Djidja"
 
 
-def nouveau_formulaire():
-    """Valeurs de départ d'un nouveau bordereau."""
+def nouveau_formulaire(destinataire=None):
+    """Valeurs de départ, éventuellement adaptées à un destinataire."""
     import datetime
     t = datetime.date.today()
-    return {
+    f = {
         "type": TYPE_PAR_DEFAUT,
         "ref_prefixe": REFERENCE_PREFIXE,
         "ref_numero": "",
@@ -112,3 +112,29 @@ def nouveau_formulaire():
         "mentions": [],
         "signataire": "",
     }
+    if destinataire:
+        f.update({
+            "dest_titre": destinataire.get("titre", ""),
+            "dest_attention": destinataire.get("attention", ""),
+            "dest_ville": destinataire.get("ville", ""),
+        })
+
+        # Valeurs déduites des deux exemples de bordereau présents dans le dépôt.
+        identifiant = destinataire.get("id")
+        if identifiant == "controleur-financier":
+            f.update({
+                "type": "transmission",
+                "ref_suffixe": REFERENCES_SUFFIXES[0],
+                "observation": "Transmis pour étude et visa",
+                "mentions": ["Pour le Secrétaire Exécutif et PO", "Le DAAF"],
+                "signataire": "Issiakou MOUSSA",
+            })
+        elif identifiant == "prefet-zou-rh":
+            f.update({
+                "type": "envoi",
+                "emetteur": "Le Secrétaire Exécutif",
+                "observation": "Transmis pour attribution",
+                "signataire": "Blaise AKPOTROSSOU",
+            })
+        f["lieu_date"] = TYPES[f["type"]]["lieu_date"]
+    return f

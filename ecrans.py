@@ -91,7 +91,7 @@ class EcranAccueil(MDScreen):
         centre.add_widget(self.sous)
         centre.add_widget(BoxLayout(size_hint_y=0.05))
 
-        centre.add_widget(bouton("NOUVEAU BORDEREAU", self.app.nouveau, VERT))
+        centre.add_widget(bouton("CHOISIR UN DESTINATAIRE", self.app.nouveau, VERT))
         centre.add_widget(bouton("MES BORDEREAUX", self.app.ouvrir_historique, ORANGE))
         centre.add_widget(BoxLayout())
         for b in centre.children:
@@ -127,6 +127,68 @@ class EcranAccueil(MDScreen):
 # ======================================================================
 #  SAISIE
 # ======================================================================
+class EcranDestinataires(MDScreen):
+    """Sélection rapide d'un destinataire avant d'ouvrir son formulaire dédié."""
+
+    def __init__(self, app, **kw):
+        super().__init__(name="destinataires", **kw)
+        self.app = app
+        fond = MDBoxLayout(orientation="vertical", md_bg_color=couleur(CREME))
+        fond.add_widget(_barre("Choisir un destinataire", self.app.accueil))
+        sv, self.boite = _liste_defilante()
+        fond.add_widget(sv)
+        self.add_widget(fond)
+        self.animations = []
+        self._charger_liste()
+
+    def _charger_liste(self):
+        for _animation, widget in self.animations:
+            Animation.cancel_all(widget)
+        self.boite.clear_widgets()
+        self.animations = []
+        self.boite.add_widget(etiquette("Appuyez sur un destinataire pour ouvrir son formulaire.",
+                                        taille=15, couleur_hex=GRIS, centre=True))
+        couleurs = [VERT, ORANGE, VIOLET, TURQUOISE, ROUGE, "1565C0", "AD1457"]
+        for i, destinataire in enumerate(modeles.DESTINATAIRES):
+            c = couleurs[i % len(couleurs)]
+            btn = bouton(destinataire["nom"],
+                         lambda d=destinataire: self.app.nouveau_destinataire(d), c)
+            btn.size_hint_y = None
+            btn.height = dp(62)
+            btn.font_size = sp(16)
+            self.boite.add_widget(btn)
+            animation = Animation(elevation=9, duration=0.8) + Animation(elevation=3, duration=0.8)
+            animation.repeat = True
+            self.animations.append((animation, btn))
+
+        carnet = stockage.carnet().get("destinataires", [])
+        if carnet:
+            self.boite.add_widget(etiquette("Autres destinataires enregistrés",
+                                            taille=16, gras=True, couleur_hex=ORANGE))
+            for i, destinataire in enumerate(carnet):
+                c = couleurs[(i + len(modeles.DESTINATAIRES)) % len(couleurs)]
+                btn = bouton(destinataire["nom"],
+                             lambda d=destinataire: self.app.nouveau_destinataire(d), c)
+                btn.size_hint_y = None
+                btn.height = dp(62)
+                btn.font_size = sp(16)
+                self.boite.add_widget(btn)
+                animation = Animation(elevation=9, duration=0.8) + Animation(elevation=3, duration=0.8)
+                animation.repeat = True
+                self.animations.append((animation, btn))
+
+    def on_pre_enter(self, *args):
+        self._charger_liste()
+
+    def on_enter(self, *args):
+        for animation, widget in self.animations:
+            animation.start(widget)
+
+    def on_leave(self, *args):
+        for _animation, widget in self.animations:
+            Animation.cancel_all(widget)
+
+
 class LignePiece(BoxLayout):
     def __init__(self, nombre, sommaire, supprimer, **kw):
         super().__init__(orientation="vertical", size_hint_y=None, spacing=dp(14), **kw)
@@ -147,14 +209,18 @@ class LignePiece(BoxLayout):
 
 
 class EcranSaisie(MDScreen):
-    def __init__(self, app, **kw):
-        super().__init__(name="saisie", **kw)
+    def __init__(self, app, profil=None, **kw):
+        nom_ecran = kw.pop("name", "saisie")
+        super().__init__(name=nom_ecran, **kw)
         self.app = app
+        self.profil = profil
         self.type_courant = modeles.TYPE_PAR_DEFAUT
         self.mois = modeles.MOIS[datetime.date.today().month - 1]
         self.lignes = []
         corps = MDBoxLayout(orientation="vertical", md_bg_color=couleur(CREME))
-        corps.add_widget(_barre("Nouveau bordereau", self.app.accueil))
+        retour = self.app.ouvrir_destinataires if profil else self.app.accueil
+        titre = "Bordereau — %s" % profil["nom"] if profil else "Nouveau bordereau"
+        corps.add_widget(_barre(titre, retour))
         sv, self.boite = _liste_defilante()
         corps.add_widget(sv)
         self.add_widget(corps)
@@ -337,7 +403,7 @@ class EcranSaisie(MDScreen):
         }
 
     def charger(self, f=None):
-        f = f or modeles.nouveau_formulaire()
+        f = f or modeles.nouveau_formulaire(self.profil)
         self.definir_type(f["type"], maj_lieu=False)
         self.t_prefixe.text = f["ref_prefixe"]
         self.t_numero.text = f["ref_numero"]

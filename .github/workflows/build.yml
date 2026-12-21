@@ -16,6 +16,36 @@ jobs:
         with:
           python-version: "3.10"
 
+      - name: Vérifications avant compilation
+        run: |
+          python -m py_compile *.py
+          python - <<'PY'
+          import os
+          import tempfile
+          import zipfile
+
+          import modeles
+          import moteur
+
+          for fichier in ("entete.docx", "icone.png", "presplash.png"):
+              if not os.path.isfile(fichier):
+                  raise SystemExit("Ressource obligatoire introuvable : " + fichier)
+
+          destinataires = {d["id"]: d for d in modeles.DESTINATAIRES}
+          for identifiant in ("controleur-financier", "prefet-zou-rh"):
+              formulaire = modeles.nouveau_formulaire(destinataires[identifiant])
+              formulaire["pieces"] = [{"nombre": "1", "sommaire": "Pièce de vérification"}]
+              erreurs = moteur.valider(formulaire)
+              if erreurs:
+                  raise SystemExit("\n".join(erreurs))
+              with tempfile.TemporaryDirectory() as dossier:
+                  chemin = moteur.generer(formulaire, dossier=dossier)
+                  with zipfile.ZipFile(chemin) as document:
+                      if "word/document.xml" not in document.namelist():
+                          raise SystemExit("Le DOCX généré ne contient pas word/document.xml")
+          print("Précontrôle réussi : code, ressources et génération DOCX.")
+          PY
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
