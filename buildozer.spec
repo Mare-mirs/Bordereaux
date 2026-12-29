@@ -3,14 +3,14 @@ title = Bordereaux Djidja
 package.name = bordereauxdjidja
 package.domain = bj.mairie.djidja
 source.dir = .
-source.include_exts = py,png,jpg,jpeg,json,docx
-source.include_patterns = ressources/*
-source.exclude_dirs = .github, bin, .buildozer, __pycache__, exemples
-version = 1.0.0
+source.include_exts = py,png,jpg,jpeg,json,docx,ttf
+source.include_patterns = ressources/*,assets/*
+source.exclude_dirs = .github, bin, .buildozer, __pycache__, exemples, apercu, tests, scripts, .pytest_cache, .ruff_cache
+version = 2.0.0
 p4a.branch = v2024.01.21
 
 # sdl2_ttf==2.20.2 : nécessaire avec kivy 2.2.1 pour un rendu du texte fiable
-requirements = python3,kivy==2.2.1,kivymd==1.1.1,sdl2_ttf==2.20.2,pillow,pygments,docutils,android
+requirements = python3,kivy==2.2.1,sdl2_ttf==2.20.2,pillow,pygments,docutils,android
 
 orientation = portrait
 fullscreen = 0

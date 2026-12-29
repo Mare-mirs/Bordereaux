@@ -65,35 +65,51 @@ def pieces_valides(f):
     return res
 
 
-def valider(f):
+def valider_details(f):
+    """Erreurs de saisie avec la zone fautive : [(champ, message)].
+
+    `champ` vaut « type », « dest_titre », « dest_ville », « lieu_date »,
+    « date », « pieces », « piece.0.nombre », « piece.2.sommaire » ou
+    « signataire » : l'interface s'en sert pour entourer le champ en rouge.
+    """
     erreurs = []
     if f.get("type") not in modeles.TYPES:
-        erreurs.append("Type de bordereau inconnu.")
+        erreurs.append(("type", "Type de bordereau inconnu."))
     if not _txt(f.get("dest_titre")):
-        erreurs.append("Destinataire : indiquez le titre (ex. « Monsieur le Maire »).")
+        erreurs.append(("dest_titre",
+                        "Destinataire : indiquez le titre (ex. « Monsieur le Maire »)."))
     if not _txt(f.get("dest_ville")):
-        erreurs.append("Destinataire : indiquez la ville.")
+        erreurs.append(("dest_ville", "Destinataire : indiquez la ville."))
     if not _txt(f.get("lieu_date")):
-        erreurs.append("Indiquez le lieu (ex. « Djidja, le »).")
+        erreurs.append(("lieu_date", "Indiquez le lieu (ex. « Djidja, le »)."))
     try:
         j = int(_txt(f.get("jour")))
         a = int(_txt(f.get("annee")))
         m = modeles.MOIS.index(_txt(f.get("mois")).lower()) + 1
         datetime.date(a, m, j)
     except Exception:
-        erreurs.append("Date invalide (jour, mois, année).")
-    pieces = pieces_valides(f)
-    if not pieces:
-        erreurs.append("Ajoutez au moins une pièce.")
-    for i, p in enumerate(pieces, 1):
-        if not _txt(p.get("sommaire")):
-            erreurs.append("Pièce %d : le sommaire est vide." % i)
-        n = _txt(p.get("nombre"))
-        if not n.isdigit() or int(n) <= 0:
-            erreurs.append("Pièce %d : le nombre doit être un entier positif." % i)
+        erreurs.append(("date", "Date invalide (jour, mois, année)."))
+    au_moins_une = False
+    for i, p in enumerate(f.get("pieces", []), 1):
+        nombre, sommaire = _txt(p.get("nombre")), _txt(p.get("sommaire"))
+        if not nombre and not sommaire:
+            continue  # ligne entièrement vide : ignorée, comme à la génération
+        au_moins_une = True
+        if not sommaire:
+            erreurs.append(("piece.%d.sommaire" % (i - 1), "Pièce %d : le sommaire est vide." % i))
+        if not nombre.isdigit() or int(nombre) <= 0:
+            erreurs.append(("piece.%d.nombre" % (i - 1),
+                            "Pièce %d : le nombre doit être un entier positif." % i))
+    if not au_moins_une:
+        erreurs.append(("pieces", "Ajoutez au moins une pièce."))
     if not _txt(f.get("signataire")):
-        erreurs.append("Indiquez le nom du signataire.")
+        erreurs.append(("signataire", "Indiquez le nom du signataire."))
     return erreurs
+
+
+def valider(f):
+    """Liste des messages d'erreur (vide si le formulaire est prêt à générer)."""
+    return [message for _, message in valider_details(f)]
 
 
 # ======================================================================

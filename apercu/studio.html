@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suivi en direct — Bordereaux Mairie de Djidja</title>
+<style>
+  :root {
+    --vert: #008751;
+    --vert-fonce: #063d25;
+    --vert-nuit: #04170f;
+    --jaune: #FCD116;
+    --rouge: #E8112D;
+    --encre: #0f2a1d;
+    --gris: #94a3b8;
+    --carte: rgba(255, 255, 255, .06);
+    --bord: rgba(255, 255, 255, .12);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: #f1f5f9;
+    background:
+      radial-gradient(1200px 700px at 15% -10%, #0d5a3a 0%, transparent 60%),
+      radial-gradient(900px 600px at 110% 110%, #123f2b 0%, transparent 55%),
+      #04170f;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 26px;
+    border-bottom: 1px solid var(--bord);
+    background: rgba(4, 23, 15, .72);
+    backdrop-filter: blur(8px);
+  }
+  header .logo {
+    width: 42px; height: 42px; border-radius: 12px;
+    background: #fff; display: grid; place-items: center; overflow: hidden;
+    box-shadow: 0 3px 0 #021109;
+  }
+  header .logo img { width: 38px; height: 38px; object-fit: contain; }
+  header h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  header p { margin: 2px 0 0; font-size: 12.5px; color: #9fd4b8; }
+  .drapeau { margin-left: auto; display: flex; height: 10px; width: 78px; border-radius: 6px; overflow: hidden; box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+  .drapeau i { flex: 1; }
+  .drapeau i:nth-child(1) { background: var(--vert); }
+  .drapeau i:nth-child(2) { background: var(--jaune); }
+  .drapeau i:nth-child(3) { background: var(--rouge); }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 46px;
+    padding: 28px 22px 36px;
+  }
+
+  /* ---------------- Téléphone ---------------- */
+  .scene { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .phone {
+    position: relative;
+    width: min(380px, 84vw);
+    aspect-ratio: 360 / 640;
+    padding: 11px;
+    border-radius: 48px;
+    background: linear-gradient(145deg, #2b332f, #0b0f0d 40%, #1d2421);
+    box-shadow:
+      0 0 0 2px #3a4540,
+      0 30px 60px -15px rgba(0, 0, 0, .85),
+      0 8px 0 #060907,
+      inset 0 1px 0 rgba(255, 255, 255, .18);
+  }
+  .phone::before { /* bouton latéral */
+    content: "";
+    position: absolute; right: -3px; top: 26%; width: 4px; height: 64px;
+    border-radius: 0 4px 4px 0; background: #1b211e;
+  }
+  .ecran {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 38px;
+    overflow: hidden;
+    background: #0b1f15;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .ecran img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: none;
+    image-rendering: auto;
+  }
+  .ecran img.visible { display: block; }
+  .encoche {
+    position: absolute; z-index: 3; top: 8px; left: 50%; transform: translateX(-50%);
+    width: 26%; height: 18px; border-radius: 12px;
+    background: #030705;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
+  }
+  .attente {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 28px; text-align: center;
+    background: linear-gradient(180deg, #0e4f33, #062418 70%, #04170f);
+    transition: opacity .3s;
+  }
+  .attente.masque { opacity: 0; pointer-events: none; }
+  .attente .logo-big {
+    width: 92px; height: 92px; border-radius: 24px; background: #fff;
+    display: grid; place-items: center; box-shadow: 0 6px 0 #021109;
+  }
+  .attente .logo-big img { width: 80px; height: 80px; object-fit: contain; }
+  .attente strong { font-size: 17px; }
+  .attente span { font-size: 13px; color: #a7d9bf; line-height: 1.5; }
+  .roue {
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 4px solid rgba(252, 209, 22, .22); border-top-color: var(--jaune);
+    animation: tour 1s linear infinite;
+  }
+  @keyframes tour { to { transform: rotate(360deg); } }
+
+  .legende {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 12.5px; color: #9fd4b8;
+  }
+  .pastille-bas {
+    width: 60px; height: 4px; border-radius: 4px; background: #2f3a35; margin-top: 2px;
+  }
+
+  /* ---------------- Panneau de suivi ---------------- */
+  .panneau {
+    width: min(420px, 92vw);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .carte {
+    background: var(--carte);
+    border: 1px solid var(--bord);
+    border-radius: 20px;
+    padding: 18px 18px 16px;
+    box-shadow: 0 12px 30px -18px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .statut-ligne { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .point {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: #64748b; box-shadow: 0 0 0 4px rgba(100,116,139,.2);
+    transition: background .25s, box-shadow .25s;
+  }
+  .point.live { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.2); animation: pulse 1.6s ease-in-out infinite; }
+  .point.charge { background: var(--jaune); box-shadow: 0 0 0 4px rgba(252,209,22,.2); animation: pulse 1s ease-in-out infinite; }
+  .point.arret { background: var(--rouge); box-shadow: 0 0 0 4px rgba(232,17,45,.22); }
+  @keyframes pulse { 50% { transform: scale(1.25); } }
+  .statut-titre { font-weight: 700; font-size: 15px; }
+  .statut-sous { font-size: 12.5px; color: #9fb8ab; margin-top: 2px; }
+  .grille-info {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;
+  }
+  .info {
+    background: rgba(0, 0, 0, .22);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 14px; padding: 10px 12px;
+  }
+  .info small { display: block; font-size: 11px; color: #8fb3a2; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 4px; }
+  .info b { font-size: 14px; font-weight: 600; line-height: 1.3; display: block; word-break: break-word; }
+  .info .modale { color: var(--jaune); }
+  .actions { display: flex; gap: 10px; margin-top: 14px; }
+  button {
+    font: inherit; cursor: pointer; border: 0; border-radius: 12px;
+    padding: 11px 14px; font-weight: 700; font-size: 13px;
+    background: var(--vert); color: #fff;
+    box-shadow: 0 4px 0 #00452a;
+    transition: transform .08s, box-shadow .08s, filter .15s;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #00452a; }
+  button.secondaire { background: rgba(255,255,255,.12); box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+  button:disabled { opacity: .55; cursor: default; }
+
+  .journal {
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: 11.5px; line-height: 1.5; color: #b8d8c7;
+    background: rgba(0, 0, 0, .32);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 14px; padding: 12px 14px;
+    max-height: 156px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+    margin: 0;
+  }
+  .journal:empty::before { content: "Aucun journal pour le moment."; color: #6c8b7c; }
+  .astuce { font-size: 12px; color: #8fb3a2; line-height: 1.55; margin: 0; }
+  .astuce code { background: rgba(255,255,255,.1); padding: 1px 6px; border-radius: 6px; font-size: 11.5px; }
+
+  @media (max-width: 860px) {
+    main { gap: 26px; padding-top: 18px; }
+    header { padding: 12px 16px; }
+    header p { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><img src="/logo.png" alt="Mairie de Djidja" onerror="this.style.display='none'"></div>
+  <div>
+    <h1>Bordereaux — Suivi en direct</h1>
+    <p>Mairie de Djidja · application en vraie fenêtre 360 × 640</p>
+  </div>
+  <div class="drapeau" title="Drapeau du Bénin"><i></i><i></i><i></i></div>
+</header>
+
+<main>
+  <section class="scene">
+    <div class="phone">
+      <div class="ecran">
+        <div class="attente" id="attente">
+          <div class="logo-big"><img src="/logo.png" alt="" onerror="this.style.display='none'"></div>
+          <strong>Démarrage de l'application…</strong>
+          <span>La fenêtre réelle s'ouvre sur ce PC.<br>L'image s'affichera dans un instant.</span>
+          <div class="roue"></div>
+        </div>
+        <img id="frame" alt="Écran de l'application Bordereaux">
+        <div class="encoche"></div>
+      </div>
+    </div>
+    <div class="legende"><span class="point live" id="pointTel"></span><span id="texteTel">Connexion au suivi…</span></div>
+    <div class="pastille-bas"></div>
+  </section>
+
+  <section class="panneau">
+    <div class="carte">
+      <div class="statut-ligne">
+        <span class="point" id="point"></span>
+        <div>
+          <div class="statut-titre" id="statutTitre">Connexion…</div>
+          <div class="statut-sous" id="statutSous">Lecture de l'état de l'application</div>
+        </div>
+      </div>
+      <div class="grille-info">
+        <div class="info"><small>Écran affiché</small><b id="infoEcran">—</b></div>
+        <div class="info"><small>Fenêtre ouverte</small><b id="infoModale">—</b></div>
+        <div class="info"><small>Images reçues</small><b id="infoCaptures">—</b></div>
+        <div class="info"><small>Rechargements</small><b id="infoRedemarrages">—</b></div>
+      </div>
+      <div class="actions">
+        <button id="btnRelancer" type="button">↻ Relancer l'application</button>
+        <button id="btnPlein" class="secondaire" type="button">Agrandir l'aperçu</button>
+      </div>
+    </div>
+
+    <div class="carte">
+      <p class="astuce">
+        <strong>Mode d'emploi :</strong> la fenêtre réelle de l'application est ouverte sur le bureau
+        (360 × 640). Manipulez-la directement à la souris : la page la reflète en temps réel.
+        Dès qu'un fichier source est modifié et enregistré, l'application redémarre seule et
+        la nouvelle version apparaît ici.
+      </p>
+    </div>
+
+    <div class="carte" style="padding: 14px 14px 14px;">
+      <p class="astuce" style="margin-bottom: 8px;"><strong>Journal récent de l'application</strong></p>
+      <pre class="journal" id="journal"></pre>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  const img = document.getElementById('frame');
+  const attente = document.getElementById('attente');
+  const point = document.getElementById('point');
+  const pointTel = document.getElementById('pointTel');
+  const texteTel = document.getElementById('texteTel');
+  const statutTitre = document.getElementById('statutTitre');
+  const statutSous = document.getElementById('statutSous');
+  const infoEcran = document.getElementById('infoEcran');
+  const infoModale = document.getElementById('infoModale');
+  const infoCaptures = document.getElementById('infoCaptures');
+  const infoRedemarrages = document.getElementById('infoRedemarrages');
+  const journal = document.getElementById('journal');
+  const btnRelancer = document.getElementById('btnRelancer');
+  let derniereImage = 0;
+  let enCours = false;
+  let imageEnAttente = null;
+  let dernierEtat = 0;
+  let premierSucces = false;
+
+  function horloge(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts * 1000);
+    return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  function rafraichirImage() {
+    if (enCours) return;
+    enCours = true;
+    const essai = new Image();
+    essai.onload = function () {
+      img.src = essai.src;
+      img.classList.add('visible');
+      attente.classList.add('masque');
+      derniereImage = Date.now();
+      enCours = false;
+      if (!premierSucces) {
+        premierSucces = true;
+        pointTel.className = 'point live';
+        texteTel.textContent = 'Aperçu en direct — actualisé plusieurs fois par seconde';
+      }
+    };
+    essai.onerror = function () {
+      enCours = false;
+      if (Date.now() - derniereImage > 1200) {
+        img.classList.remove('visible');
+        attente.classList.remove('masque');
+      }
+    };
+    essai.src = '/frame.png?t=' + Date.now();
+  }
+
+  async function rafraichirEtat() {
+    try {
+      const r = await fetch('/api/etat', { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      const app = d.application || {};
+      const sup = d.superviseur || {};
+      dernierEtat = Date.now();
+
+      const vivant = !!sup.vivant;
+      const imageFraiche = app.horodatage && (Date.now() / 1000 - app.horodatage) < 3;
+      const modale = app.modale || '';
+
+      if (vivant && imageFraiche) {
+        point.className = 'point live';
+        statutTitre.textContent = 'Application en cours d\'exécution';
+        statutSous.textContent = 'Dernière image reçue à ' + horloge(app.horodatage);
+      } else if (vivant) {
+        point.className = 'point charge';
+        statutTitre.textContent = 'Application en cours de démarrage…';
+        statutSous.textContent = sup.evenement || 'Initialisation de la fenêtre';
+      } else {
+        point.className = 'point arret';
+        statutTitre.textContent = 'Application à l\'arrêt';
+        statutSous.textContent = sup.evenement || 'Modifiez un fichier ou relancez-la';
+      }
+
+      if (sup.evenement && !vivant) {
+        statutSous.textContent = sup.evenement;
+      }
+
+      infoEcran.textContent = app.ecran || '—';
+      if (modale) {
+        infoModale.innerHTML = '<span class="modale">' + modale + '</span>';
+      } else {
+        infoModale.textContent = 'Aucune';
+      }
+      infoCaptures.textContent = app.captures != null ? String(app.captures) : '—';
+      infoRedemarrages.textContent = sup.redemarrages != null ? String(sup.redemarrages) : '—';
+      journal.textContent = sup.journal || '';
+    } catch (e) {
+      if (Date.now() - dernierEtat > 2000) {
+        point.className = 'point arret';
+        statutTitre.textContent = 'Serveur de suivi injoignable';
+        statutSous.textContent = 'Le script apercu_live.py est-il toujours lancé ?';
+        pointTel.className = 'point arret';
+        texteTel.textContent = 'Suivi interrompu';
+      }
+    }
+  }
+
+  btnRelancer.addEventListener('click', async function () {
+    btnRelancer.disabled = true;
+    try {
+      await fetch('/restart', { method: 'POST' });
+    } catch (e) { /* ignoré */ }
+    setTimeout(function () { btnRelancer.disabled = false; }, 1800);
+  });
+
+  document.getElementById('btnPlein').addEventListener('click', function () {
+    // Rappelle que la vraie fenêtre est déjà ouverte sur le bureau.
+    window.open('/frame.png?t=' + Date.now(), '_blank');
+  });
+
+  rafraichirImage();
+  setInterval(rafraichirImage, 500);
+  rafraichirEtat();
+  setInterval(rafraichirEtat, 700);
+  rafraichirEtat();
+})();
+</script>
+</body>
+</html>
