@@ -161,3 +161,75 @@ def test_stockage_historique_et_carnet(tmp_path, monkeypatch):
     assert len(car["signataires"]) == 1
     assert car["destinataires"][0]["ville"] == "DJIDJA"
     assert car["signataires"][0]["signataire"] == "Blaise AKPOTROSSOU"
+
+
+# ---------------------------------------------------------------- modèles & références
+def test_chaque_modele_est_complet_et_valide():
+    assert len(modeles.MODELES) >= 8
+    cles = set()
+    for m in modeles.MODELES:
+        assert m["cle"] not in cles, "clé de modèle en double"
+        cles.add(m["cle"])
+        f = modeles.formulaire_modele(m["cle"])
+        assert moteur.valider_details(f) == [], m["cle"]
+        assert f["pieces"] and all(p["sommaire"].strip() for p in f["pieces"]), m["cle"]
+        assert f["observation"].strip(), m["cle"]
+        assert f["dest_titre"].strip() and f["dest_ville"].strip(), m["cle"]
+        assert f["signataire"].strip(), m["cle"]
+        assert f["ref_suffixe"] in modeles.REFERENCES_SUFFIXES, m["cle"]
+
+
+def test_references_par_destinataire():
+    par_nom = {d["nom"]: d for d in modeles.DESTINATAIRES}
+    assert par_nom["Contrôleur Financier du Zou (Abomey)"]["ref_suffixe"] == "/SE/C-DJ/DAAF/SA"
+    assert par_nom["Receveur Auxiliaire des Impôts (Djidja)"]["ref_suffixe"] == "/SE/C-DJ/SP"
+    trouves = modeles.modeles_pour("Monsieur le Receveur Auxiliaire des Impôts.", "Djidja")
+    assert [m["cle"] for m in trouves] == ["rai_verification"]
+    assert trouves[0]["ref_suffixe"] == "/SE/C-DJ/SP"
+    assert modeles.modeles_pour("Monsieur le Receveur Auxiliaire des Impôts.", "ABOMEY") == []
+
+
+def test_modeles_par_destinataire_tous_pre_remplis():
+    trouves = modeles.modeles_pour("Monsieur le Maire de la commune", "DJIDJA")
+    assert len(trouves) >= 2
+    assert trouves[0]["type"] == "transmission"
+    assert all(p["sommaire"].strip() for p in trouves[0]["pieces"])
+    envois = [m for m in trouves if m["type"] == "envoi"]
+    assert envois and envois[0]["ref_suffixe"] == "/C-DJ/CASCS/RAP"
+    assert envois[0]["dest_attention"] == ""
+    # Chaque destinataire prédéfini a au moins un modèle pré-rempli correspondant.
+    for d in modeles.DESTINATAIRES:
+        assert modeles.modeles_pour(d["titre"], d["ville"]), d["nom"]
+
+
+def test_generation_depuis_un_modele(tmp_path):
+    f = modeles.formulaire_modele("cnss_visa")
+    chemin = moteur.generer(f, dossier=str(tmp_path))
+    with zipfile.ZipFile(chemin) as z:
+        xml = z.read("word/document.xml").decode("utf-8")
+    assert "Mandat n° 461, 462, 463, 464, 465" in xml
+    assert "Transmis pour visa" in xml
+    assert "N°12E/" in xml and "/SE/C-DJ/DAAF/SA" in xml
+    assert "Monsieur le Chef d'Agence CNSS Zou" in xml
+
+
+def test_reference_automatique_enregistree_sous_le_destinataire(tmp_path, monkeypatch):
+    carnet = tmp_path / "carnet.json"
+    monkeypatch.setattr(config, "fichier_carnet", lambda: str(carnet))
+    stockage.memoriser_reference("Monsieur le Receveur Auxiliaire des Impôts.", "Djidja",
+                                 "N°12E/", "/SE/C-DJ/SP")
+    cle = stockage.cle_destinataire("Monsieur le Receveur Auxiliaire des Impôts.", "Djidja")
+    assert stockage.references()[cle] == {"ref_prefixe": "N°12E/", "ref_suffixe": "/SE/C-DJ/SP"}
+    # Un nouveau destinataire garde sa référence dans le carnet.
+    stockage.ajouter_destinataire("Monsieur le Directeur Général", "", "COTONOU",
+                                  "N°12E/", "/SE/C-DJ/DAAF/SA")
+    car = stockage.carnet()
+    assert len(car["destinataires"]) == 1
+    assert car["destinataires"][0]["ref_suffixe"] == "/SE/C-DJ/DAAF/SA"
+    cle2 = stockage.cle_destinataire("Monsieur le Directeur Général", "COTONOU")
+    assert stockage.references()[cle2]["ref_suffixe"] == "/SE/C-DJ/DAAF/SA"
+    # Mémoriser à nouveau ne crée pas de doublon.
+    stockage.memoriser_reference("Monsieur le Receveur Auxiliaire des Impôts.", "Djidja",
+                                 "N°12E/", "/SE/C-DJ/DAAF/SA")
+    assert len(stockage.references()) == 2
+    assert stockage.references()[cle]["ref_suffixe"] == "/SE/C-DJ/DAAF/SA"

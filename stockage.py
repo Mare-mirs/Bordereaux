@@ -58,18 +58,59 @@ def supprimer_bordereau(nom_json):
 
 # ------------------------------------------------------------------ carnet
 def carnet():
-    return _lire(config.fichier_carnet(), {"destinataires": [], "signataires": []})
+    c = _lire(config.fichier_carnet(), {"destinataires": [], "signataires": []})
+    if not isinstance(c, dict):
+        c = {}
+    c.setdefault("destinataires", [])
+    c.setdefault("signataires", [])
+    if not isinstance(c.get("references"), dict):
+        c["references"] = {}
+    return c
 
 
-def ajouter_destinataire(titre, attention, ville):
+def cle_destinataire(titre, ville):
+    """Clé stable d'un destinataire (titre + ville, sans casse ni espaces en trop)."""
+    return "%s|%s" % (" ".join((titre or "").strip().lower().split()),
+                      " ".join((ville or "").strip().lower().split()))
+
+
+def references():
+    """Références automatiques mémorisées : {clé destinataire: {ref_prefixe, ref_suffixe}}."""
+    return dict(carnet().get("references") or {})
+
+
+def memoriser_reference(titre, ville, ref_prefixe, ref_suffixe):
+    """Enregistre la référence du courrier sous le destinataire (sans doublon)."""
+    prefixe, suffixe = (ref_prefixe or "").strip(), (ref_suffixe or "").strip()
+    if not (titre or "").strip() or not (prefixe or suffixe):
+        return
+    c = carnet()
+    c["references"][cle_destinataire(titre, ville)] = {
+        "ref_prefixe": prefixe, "ref_suffixe": suffixe}
+    _ecrire(config.fichier_carnet(), c)
+
+
+def ajouter_destinataire(titre, attention, ville, ref_prefixe="", ref_suffixe=""):
+    """Ajoute un destinataire au carnet (ou complète sa référence s'il existe déjà)."""
+    prefixe, suffixe = (ref_prefixe or "").strip(), (ref_suffixe or "").strip()
     c = carnet()
     cle = (titre.strip().lower(), ville.strip().lower())
     for d in c["destinataires"]:
         if (d["titre"].strip().lower(), d["ville"].strip().lower()) == cle:
+            if prefixe or suffixe:
+                d["ref_prefixe"], d["ref_suffixe"] = prefixe, suffixe
+                c["references"][cle_destinataire(titre, ville)] = {
+                    "ref_prefixe": prefixe, "ref_suffixe": suffixe}
+                _ecrire(config.fichier_carnet(), c)
             return
-    c["destinataires"].append({
+    entree = {
         "nom": "%s (%s)" % (titre.strip(), ville.strip()),
-        "titre": titre.strip(), "attention": attention.strip(), "ville": ville.strip()})
+        "titre": titre.strip(), "attention": attention.strip(), "ville": ville.strip()}
+    if prefixe or suffixe:
+        entree["ref_prefixe"], entree["ref_suffixe"] = prefixe, suffixe
+        c["references"][cle_destinataire(titre, ville)] = {
+            "ref_prefixe": prefixe, "ref_suffixe": suffixe}
+    c["destinataires"].append(entree)
     _ecrire(config.fichier_carnet(), c)
 
 

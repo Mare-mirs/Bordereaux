@@ -158,7 +158,10 @@ def choisir(titre, options, rappel, accent=VERT_FONCE, details=None, consigne=""
 
         def choisi(_w, idx=i):
             vue.dismiss()
-            rappel(idx)
+            # On attend le tour de boucle suivant : le nouveau dialogue (ou la
+            # confirmation) ne doit pas recevoir le relâchement du toucher qui
+            # vient de choisir la ligne, sinon il se referme aussitôt.
+            Clock.schedule_once(lambda _dt: rappel(idx), 0)
 
         ligne.bind(on_release=choisi)
         liste.add_widget(ligne)

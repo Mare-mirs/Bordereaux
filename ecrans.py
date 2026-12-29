@@ -42,7 +42,6 @@ from style import BORDURE, ENCRE, ERREUR, FOND, GRIS, GRIS_CLAIR, VERT_FONCE, cl
 from widgets3d import (
     Btn3D,
     Champ3D,
-    ChampDate3D,
     ImeSafeTextInput,
     Inset,
     Raised,
@@ -294,8 +293,18 @@ class EcranSaisie(Screen):
         super().__init__(name="saisie", **kw)
         self.app = app
         self.type_courant = modeles.TYPE_PAR_DEFAUT
-        self.mois = modeles.MOIS[datetime.date.today().month - 1]
+        aujourd_hui = datetime.date.today()
+        self.mois = modeles.MOIS[aujourd_hui.month - 1]
+        self.jour = str(aujourd_hui.day)
+        self.annee = str(aujourd_hui.year)
         self.pieces = []
+        # Remplis automatiquement (jamais saisis à la main) :
+        self.ref_prefixe = modeles.REFERENCE_PREFIXE
+        self.ref_numero = ""
+        self.ref_suffixe = modeles.REF_SUFFIXE_DEFAUT
+        self.emetteur = ""
+        self.lieu_date = modeles.TYPES[self.type_courant]["lieu_date"]
+        self.modele_courant = ""
 
         racine = BoxLayout(orientation="vertical")
         _fond(racine, FOND)
@@ -340,7 +349,7 @@ class EcranSaisie(Screen):
     def _construire(self):
         b = self.boite
 
-        # 1. Type de bordereau
+        # 1. Type de bordereau + modèles prêts à l'emploi
         acc = style.ACCENT_TYPE
         c = _carte_section(1, "Type de bordereau", "file-document-outline", acc)
         grille = GridLayout(cols=2, size_hint_y=None, row_default_height=dp(110),
@@ -357,32 +366,18 @@ class EcranSaisie(Screen):
         c.add_widget(grille)
         self.lbl_colonnes = etiquette("", 12, sombre(acc, .6), False)
         c.add_widget(self.lbl_colonnes)
+        self.btn_modele = _bouton("PARTIR D'UN MODÈLE PRÉ-REMPLI", self.choisir_modele, acc,
+                                  icone="book-open-variant", hauteur=52, taille=13)
+        c.add_widget(self.btn_modele)
+        c.add_widget(etiquette(
+            "Un modèle reprend un bordereau réel : destinataire, référence, pièces, "
+            "observation et signataire sont déjà remplis. Tout reste modifiable.",
+            11.5, GRIS, False))
         b.add_widget(c)
 
-        # 2. Référence et émetteur
-        acc = style.ACCENT_REFERENCE
-        c = _carte_section(2, "Référence du courrier", "numeric", acc)
-        self.t_prefixe = Champ3D("Début de la référence", modeles.REFERENCE_PREFIXE, acc,
-                                 hint="N°12E/", aide="Ce qui précède le numéro (ex. N°12E/).")
-        self.t_numero = Champ3D("Numéro d'ordre", "", acc,
-                                hint="Laisser vide pour l'écrire à la main",
-                                aide="Le numéro propre au courrier ; facultatif.")
-        self.t_suffixe = Champ3D("Fin de la référence", modeles.REFERENCES_SUFFIXES[0], acc,
-                                 hint="/SE/C-DJ/DAAF/SA",
-                                 aide="Suffixe officiel : choisissez un modèle ou tapez-le.")
-        self.t_emetteur = Champ3D("Émetteur au-dessus de « A » (facultatif)", "", acc,
-                                  multiligne=True, hauteur=dp(84),
-                                  hint="Ex. Le Maire de la Commune de Djidja",
-                                  aide="Lignes écrites au-dessus de « A » sur le bordereau.")
-        for w in (self.t_prefixe, self.t_numero, self.t_suffixe, self.t_emetteur):
-            c.add_widget(w)
-        c.add_widget(_bouton("CHOISIR UN MODÈLE DE RÉFÉRENCE", self.choisir_suffixe, acc,
-                             icone="format-list-bulleted", hauteur=48, taille=12.5))
-        b.add_widget(c)
-
-        # 3. Destinataire
+        # 2. Destinataire (+ référence automatique enregistrée avec lui)
         acc = style.ACCENT_DESTINATAIRE
-        c = _carte_section(3, "Destinataire", "account-tie-outline", acc)
+        c = _carte_section(2, "Destinataire", "account-tie-outline", acc)
         c.add_widget(_bouton("CHOISIR DANS LA LISTE", self.choisir_destinataire, acc,
                              icone="book-open-variant", hauteur=48, taille=12.5))
         self.t_dest_titre = Champ3D("Titre du destinataire", "", acc, multiligne=True,
@@ -395,28 +390,25 @@ class EcranSaisie(Screen):
                                     aide="Écrite en gras sous le titre (ex. ABOMEY, DJIDJA).")
         for w in (self.t_dest_titre, self.t_dest_attention, self.t_dest_ville):
             c.add_widget(w)
+        self.info_ref = Raised(orientation="vertical", auto_height=True,
+                               face_color=clair(style.ACCENT_REFERENCE, .92),
+                               border_color=clair(style.ACCENT_REFERENCE, .5),
+                               border_width=dp(1), padding=[dp(12), dp(10), dp(12), dp(10)],
+                               spacing=dp(2), radius=dp(14), depth=dp(3))
+        self.info_ref.add_widget(etiquette("RÉFÉRENCE AUTOMATIQUE DU COURRIER", 10.5,
+                                           sombre(style.ACCENT_REFERENCE, .72)))
+        self.lbl_ref = etiquette("", 14.5, sombre(style.ACCENT_REFERENCE, .95))
+        self.info_ref.add_widget(self.lbl_ref)
+        self.info_ref.add_widget(etiquette(
+            "Enregistrée avec le destinataire · le n° d'ordre s'écrit à la main sur le papier.",
+            10.5, GRIS, False))
+        c.add_widget(self.info_ref)
         b.add_widget(c)
 
-        # 4. Lieu et date
-        acc = style.ACCENT_DATE
-        c = _carte_section(4, "Lieu et date", "calendar-month", acc)
-        self.t_lieu = Champ3D("Lieu", modeles.TYPES[self.type_courant]["lieu_date"], acc,
-                              hint="Djidja, le",
-                              aide="Texte écrit avant la date (ex. « Djidja, le »).")
-        c.add_widget(self.t_lieu)
-        self.date = ChampDate3D(acc, on_mois=self.choisir_mois, on_change=self._maj_date)
-        self.date.set_mois(self.mois)
-        c.add_widget(self.date)
-        self.lbl_date = etiquette("", 12, sombre(acc, .55), False, "center")
-        c.add_widget(self.lbl_date)
-        c.add_widget(_bouton("CHOISIR SUR LE CALENDRIER", self.ouvrir_calendrier, acc,
-                             icone="calendar-month", hauteur=48, taille=12.5))
-        b.add_widget(c)
-
-        # 5. Pièces
+        # 3. Pièces (le cœur du bordereau)
         acc = style.ACCENT_PIECES
         c = _carte_section(
-            5, "Pièces transmises", "paperclip", acc,
+            3, "Pièces transmises", "paperclip", acc,
             intro="Chaque pièce du bordereau : son nombre et son sommaire. "
                   "Ajoutez autant de lignes que nécessaire.")
         self.zone_pieces = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(16))
@@ -427,9 +419,9 @@ class EcranSaisie(Screen):
         c.add_widget(self.btn_ajouter)
         b.add_widget(c)
 
-        # 6. Observation
+        # 4. Observation
         acc = style.ACCENT_OBSERVATION
-        c = _carte_section(6, "Observation", "message-text-outline", acc)
+        c = _carte_section(4, "Observation", "message-text-outline", acc)
         self.t_obs = Champ3D("Observation", modeles.OBSERVATIONS[0], acc, multiligne=True,
                              hauteur=dp(84), hint="Ex. Transmis pour attribution",
                              aide="Phrase de la colonne « Observation » (elle s'applique à tout le tableau).")
@@ -438,9 +430,9 @@ class EcranSaisie(Screen):
                              icone="format-list-bulleted", hauteur=48, taille=12.5))
         b.add_widget(c)
 
-        # 7. Signataire
+        # 5. Signataire
         acc = style.ACCENT_SIGNATAIRE
-        c = _carte_section(7, "Signataire", "signature", acc)
+        c = _carte_section(5, "Signataire", "signature", acc)
         c.add_widget(_bouton("CHOISIR UN SIGNATAIRE", self.choisir_signataire, acc,
                              icone="book-open-variant", hauteur=48, taille=12.5))
         self.t_mentions = Champ3D("Mentions au-dessus du nom", "", acc, multiligne=True,
@@ -451,21 +443,104 @@ class EcranSaisie(Screen):
         for w in (self.t_mentions, self.t_signataire):
             c.add_widget(w)
         b.add_widget(c)
-        b.add_widget(Widget(size_hint_y=None, height=dp(180)))   # place pour le clavier
 
-    # ------------------------------------------------------------ type
+        # 6. Date simplifiée, tout en bas du formulaire
+        acc = style.ACCENT_DATE
+        c = _carte_section(
+            6, "Date du courrier", "calendar-month", acc,
+            intro="Le lieu et la date sont écrits automatiquement en toutes lettres "
+                  "à la fin du bordereau.")
+        self.boite_date = Inset(accent=acc, size_hint_y=None, height=dp(64),
+                                padding=[dp(8), dp(20), dp(8), 0])
+        self.lbl_date = etiquette("", 16.5, ENCRE, True, "center")
+        self.boite_date.add_widget(self.lbl_date)
+        c.add_widget(self.boite_date)
+        self.btn_date = _bouton("CHOISIR UNE DATE", self.ouvrir_calendrier, acc,
+                                icone="calendar-month", hauteur=52, taille=13.5)
+        c.add_widget(self.btn_date)
+        b.add_widget(c)
+        b.add_widget(Widget(size_hint_y=None, height=dp(180)))   # place pour le clavier
+        if not self.pieces:
+            self.ajouter_ligne("1", "")
+        self.definir_type(self.type_courant)
+        self._maj_reference()
+
+    # ------------------------------------------------------------ type & modèles
     def definir_type(self, cle, maj_lieu=True):
         if cle not in TYPES_UI:
             return
-        ancien = self.type_courant
         self.type_courant = cle
         for k, t in self.tuiles.items():
             t.selected = (k == cle)
         colonnes = modeles.TYPES[cle]["colonnes"]
         self.lbl_colonnes.text = "Colonnes du tableau :  " + "  ·  ".join(colonnes)
         self.barre.set_sous_titre(modeles.TYPES[cle]["libelle"])
-        if maj_lieu and self.t_lieu.get_value().strip() in (modeles.TYPES[ancien]["lieu_date"], ""):
-            self.t_lieu.set_value(modeles.TYPES[cle]["lieu_date"])
+        if maj_lieu:
+            self.lieu_date = modeles.TYPES[cle]["lieu_date"]
+        self._maj_date()
+
+    def choisir_modele(self):
+        def ok(i):
+            m = modeles.MODELES[i]
+            if self._contenu_neuf():
+                self._appliquer_modele_avec_bulle(m)
+            else:
+                dialogues.confirmer(
+                    "Appliquer ce modèle ?",
+                    "Le modèle « %s » va remplacer le destinataire, les pièces, "
+                    "l'observation et le signataire actuels." % m["nom"],
+                    lambda: self._appliquer_modele_avec_bulle(m), "REMPLACER",
+                    style.ACCENT_TYPE)
+
+        dialogues.choisir(
+            "Modèles prêts à l'emploi",
+            [m["nom"] for m in modeles.MODELES],
+            ok, accent=style.ACCENT_TYPE,
+            details=[modeles.detail_modele(m) for m in modeles.MODELES],
+            consigne="Touchez un modèle : type, destinataire, référence, pièces, "
+                     "observation et signataire se remplissent. Tout reste modifiable.")
+
+    def _appliquer_modele_avec_bulle(self, m):
+        self.appliquer_modele(m["cle"])
+        dialogues.Bulle.montrer("Modèle prêt : %s" % m["nom"])
+
+    def appliquer_modele(self, cle):
+        """Remplit tout le formulaire avec un modèle (l'utilisateur peut ensuite modifier)."""
+        m = modeles.modele(cle)
+        if not m:
+            return
+        self._effacer_erreurs()
+        self.modele_courant = cle
+        self.definir_type(m["type"])
+        self.ref_prefixe = m.get("ref_prefixe") or modeles.REFERENCE_PREFIXE
+        self.ref_numero = ""
+        self.ref_suffixe = m.get("ref_suffixe") or modeles.REF_SUFFIXE_DEFAUT
+        self.emetteur = m.get("emetteur", "")
+        self.t_dest_titre.set_value(m["dest_titre"])
+        self.t_dest_attention.set_value(m.get("dest_attention", ""))
+        self.t_dest_ville.set_value(m["dest_ville"])
+        self.t_obs.set_value(m["observation"])
+        self.t_mentions.set_value("\n".join(m.get("mentions") or []))
+        self.t_signataire.set_value(m["signataire"])
+        self._remplacer_pieces(m["pieces"])
+        self._maj_reference()
+        self._maj_date()
+
+    def _remplacer_pieces(self, pieces):
+        for p in list(self.pieces):
+            self.zone_pieces.remove_widget(p)
+        self.pieces = []
+        for p in pieces or [{"nombre": "1", "sommaire": ""}]:
+            self.ajouter_ligne(p.get("nombre", "1"), p.get("sommaire", ""))
+
+    def _contenu_neuf(self):
+        """Vrai si pièces, observation et signataire n'ont pas encore été saisis."""
+        if self.t_signataire.get_value().strip() or self.t_mentions.get_value().strip():
+            return False
+        if any(p.sommaire.get_value().strip() for p in self.pieces):
+            return False
+        obs = self.t_obs.get_value().strip()
+        return obs in ("", modeles.OBSERVATIONS[0])
 
     # ------------------------------------------------------------ pièces
     def ajouter_ligne(self, nombre="1", sommaire=""):
@@ -488,10 +563,35 @@ class EcranSaisie(Screen):
 
     # ------------------------------------------------------------ choix
     def _destinataires(self):
-        return list(modeles.DESTINATAIRES) + list(stockage.carnet().get("destinataires", []))
+        """Destinataires prédéfinis + carnet, avec la référence enregistrée sous chacun."""
+        refs = stockage.references()
+        liste, vus = [], set()
+        for d in list(modeles.DESTINATAIRES) + list(stockage.carnet().get("destinataires", [])):
+            cle = stockage.cle_destinataire(d.get("titre", ""), d.get("ville", ""))
+            if cle in vus:
+                continue
+            vus.add(cle)
+            d = dict(d)
+            d.setdefault("ref_prefixe", modeles.REFERENCE_PREFIXE)
+            d.setdefault("ref_suffixe", modeles.REF_SUFFIXE_DEFAUT)
+            enreg = refs.get(cle)
+            if enreg:
+                if enreg.get("ref_prefixe"):
+                    d["ref_prefixe"] = enreg["ref_prefixe"]
+                if enreg.get("ref_suffixe"):
+                    d["ref_suffixe"] = enreg["ref_suffixe"]
+            liste.append(d)
+        return liste
 
     def _signataires(self):
         return list(modeles.SIGNATAIRES) + list(stockage.carnet().get("signataires", []))
+
+    def _maj_reference(self):
+        prefixe = self.ref_prefixe or modeles.REFERENCE_PREFIXE
+        suffixe = self.ref_suffixe or ""
+        numero = (self.ref_numero or "").strip()
+        trous = numero if numero else "______"
+        self.lbl_ref.text = "%s%s%s" % (prefixe, trous, suffixe)
 
     def choisir_destinataire(self):
         liste = self._destinataires()
@@ -501,6 +601,7 @@ class EcranSaisie(Screen):
             if d.get("attention"):
                 morceaux.append("Attention : " + d["attention"])
             morceaux.append(d.get("ville", ""))
+            morceaux.append("Réf. " + (d.get("ref_suffixe") or ""))
             details.append(" — ".join(x for x in morceaux if x))
 
         def ok(i):
@@ -508,11 +609,24 @@ class EcranSaisie(Screen):
             self.t_dest_titre.set_value(d.get("titre", ""))
             self.t_dest_attention.set_value(d.get("attention", ""))
             self.t_dest_ville.set_value(d.get("ville", ""))
-            dialogues.Bulle.montrer("Destinataire choisi : %s" % d.get("nom", ""))
+            self.ref_prefixe = d.get("ref_prefixe") or modeles.REFERENCE_PREFIXE
+            self.ref_suffixe = d.get("ref_suffixe") or modeles.REF_SUFFIXE_DEFAUT
+            self.ref_numero = ""
+            self.modele_courant = ""
+            self._maj_reference()
+            trouves = modeles.modeles_pour(d.get("titre", ""), d.get("ville", ""))
+            if trouves and self._contenu_neuf():
+                self.appliquer_modele(trouves[0]["cle"])
+                dialogues.Bulle.montrer(
+                    "Destinataire et modèle pré-rempli : %s" % trouves[0]["nom"])
+            else:
+                dialogues.Bulle.montrer("Destinataire choisi : %s" % d.get("nom", ""))
 
-        dialogues.choisir("Choisir un destinataire", [d["nom"] for d in liste], ok,
-                          accent=style.ACCENT_DESTINATAIRE, details=details,
-                          consigne="Touchez une ligne : le titre, l'attention et la ville se remplissent.")
+        dialogues.choisir(
+            "Choisir un destinataire", [d["nom"] for d in liste], ok,
+            accent=style.ACCENT_DESTINATAIRE, details=details,
+            consigne="Touchez une ligne : titre, attention, ville et référence se remplissent ; "
+                     "le modèle du destinataire s'applique s'il existe.")
 
     def choisir_signataire(self):
         liste = self._signataires()
@@ -525,7 +639,7 @@ class EcranSaisie(Screen):
             s = liste[i]
             self.t_mentions.set_value("\n".join(s.get("mentions") or []))
             self.t_signataire.set_value(s.get("signataire", ""))
-            self.t_emetteur.set_value(s.get("emetteur", ""))
+            self.emetteur = s.get("emetteur", "")
             dialogues.Bulle.montrer("Signataire choisi : %s" % s.get("nom", ""))
 
         dialogues.choisir("Choisir un signataire", [s["nom"] for s in liste], ok,
@@ -538,76 +652,60 @@ class EcranSaisie(Screen):
                           accent=style.ACCENT_OBSERVATION,
                           consigne="Touchez une phrase pour la reprendre (vous pourrez la modifier).")
 
-    def choisir_suffixe(self):
-        dialogues.choisir("Fin de la référence", modeles.REFERENCES_SUFFIXES,
-                          lambda i: self.t_suffixe.set_value(modeles.REFERENCES_SUFFIXES[i]),
-                          accent=style.ACCENT_REFERENCE,
-                          consigne="Touchez un modèle pour compléter la fin de la référence.")
-
-    def choisir_mois(self):
-        def ok(i):
-            self.mois = modeles.MOIS[i]
-            self.date.set_mois(self.mois)
-            self._maj_date()
-
-        dialogues.choisir("Mois du courrier", [m.capitalize() for m in modeles.MOIS], ok,
-                          accent=style.ACCENT_DATE)
-
-    # ------------------------------------------------------------ date
+    # ------------------------------------------------------------ date simplifiée
     def _maj_date(self, *_):
-        jour, annee = self.date.get_values()
+        if not hasattr(self, "lbl_date"):
+            return
         try:
-            d = datetime.date(int(annee), modeles.MOIS.index(self.mois) + 1, int(jour))
-            self.lbl_date.text = "Date du courrier : %d %s %d" % (d.day, self.mois, d.year)
-            self.lbl_date.color = sombre(style.ACCENT_DATE, .55)
+            d = datetime.date(int(self.annee), modeles.MOIS.index(self.mois) + 1, int(self.jour))
+            jour = "1er" if d.day == 1 else str(d.day)
+            self.lbl_date.text = "%s %s %s %s" % (self.lieu_date, jour, self.mois, d.year)
+            self.lbl_date.color = ENCRE
+            self.boite_date.error = False
         except Exception:
-            self.lbl_date.text = "Date incomplète : vérifiez le jour, le mois et l'année."
+            self.lbl_date.text = "Date à choisir sur le calendrier"
             self.lbl_date.color = ERREUR
+            self.boite_date.error = True
 
     def ouvrir_calendrier(self):
-        jour, annee = self.date.get_values()
-        initiale = None
         try:
-            initiale = datetime.date(int(annee), modeles.MOIS.index(self.mois) + 1, int(jour))
+            initiale = datetime.date(int(self.annee), modeles.MOIS.index(self.mois) + 1,
+                                     int(self.jour))
         except Exception:
             initiale = None
         dialogues.ouvrir_calendrier(self._date_choisie, date_initiale=initiale,
                                     accent=style.ACCENT_DATE)
 
     def _date_choisie(self, d):
-        self.date.set_values(d.day, d.year)
-        self.mois = modeles.MOIS[d.month - 1]
-        self.date.set_mois(self.mois)
-        self.date.set_error(False)
+        self.jour, self.mois, self.annee = str(d.day), modeles.MOIS[d.month - 1], str(d.year)
         self._maj_date()
-        dialogues.Bulle.montrer("Date choisie : %d %s %d" % (d.day, self.mois, d.year))
+        dialogues.Bulle.montrer("Date choisie : %s" % self.lbl_date.text)
 
     # ------------------------------------------------------------ lecture / chargement
     def _champs(self):
-        return (self.t_prefixe, self.t_numero, self.t_suffixe, self.t_emetteur,
-                self.t_dest_titre, self.t_dest_attention, self.t_dest_ville,
-                self.t_lieu, self.t_obs, self.t_mentions, self.t_signataire)
+        return (self.t_dest_titre, self.t_dest_attention, self.t_dest_ville,
+                self.t_obs, self.t_mentions, self.t_signataire)
 
     def lire(self):
-        jour, annee = self.date.get_values()
         return {
             "type": self.type_courant,
-            "ref_prefixe": self.t_prefixe.get_value(),
-            "ref_numero": self.t_numero.get_value(),
-            "ref_suffixe": self.t_suffixe.get_value(),
-            "emetteur": self.t_emetteur.get_value(),
+            "ref_prefixe": self.ref_prefixe,
+            "ref_numero": self.ref_numero,
+            "ref_suffixe": self.ref_suffixe,
+            "emetteur": self.emetteur,
             "dest_titre": self.t_dest_titre.get_value(),
             "dest_attention": self.t_dest_attention.get_value(),
             "dest_ville": self.t_dest_ville.get_value(),
-            "lieu_date": self.t_lieu.get_value(),
-            "jour": jour,
+            "lieu_date": self.lieu_date,
+            "jour": self.jour,
             "mois": self.mois,
-            "annee": annee,
+            "annee": self.annee,
             "pieces": [{"nombre": p.nombre.get_value(), "sommaire": p.sommaire.get_value()}
                        for p in self.pieces],
             "observation": self.t_obs.get_value(),
             "mentions": [m.strip() for m in self.t_mentions.get_value().split("\n") if m.strip()],
             "signataire": self.t_signataire.get_value(),
+            "modele": self.modele_courant,
         }
 
     def charger(self, f=None, type_force=None):
@@ -616,30 +714,29 @@ class EcranSaisie(Screen):
             f["type"] = type_force
             f["lieu_date"] = modeles.TYPES[type_force]["lieu_date"]
         self._effacer_erreurs()
-        self.t_prefixe.set_value(f.get("ref_prefixe", modeles.REFERENCE_PREFIXE))
-        self.t_numero.set_value(f.get("ref_numero", ""))
-        self.t_suffixe.set_value(f.get("ref_suffixe", modeles.REFERENCES_SUFFIXES[0]))
-        self.t_emetteur.set_value(f.get("emetteur", ""))
+        self.modele_courant = f.get("modele", "") or ""
+        self.ref_prefixe = f.get("ref_prefixe") or modeles.REFERENCE_PREFIXE
+        self.ref_numero = f.get("ref_numero", "") or ""
+        self.ref_suffixe = f.get("ref_suffixe", modeles.REF_SUFFIXE_DEFAUT) or ""
+        self.emetteur = f.get("emetteur", "") or ""
         self.t_dest_titre.set_value(f.get("dest_titre", ""))
         self.t_dest_attention.set_value(f.get("dest_attention", ""))
         self.t_dest_ville.set_value(f.get("dest_ville", ""))
         type_f = f.get("type", modeles.TYPE_PAR_DEFAUT)
         if type_f not in modeles.TYPES:
             type_f = modeles.TYPE_PAR_DEFAUT
-        self.t_lieu.set_value(f.get("lieu_date") or modeles.TYPES[type_f]["lieu_date"])
-        self.date.set_values(f.get("jour", ""), f.get("annee", ""))
-        self.mois = f.get("mois", modeles.MOIS[datetime.date.today().month - 1])
-        self.date.set_mois(self.mois)
         self.t_obs.set_value(f.get("observation", modeles.OBSERVATIONS[0]))
         mentions = f.get("mentions") or []
         self.t_mentions.set_value("\n".join(mentions) if isinstance(mentions, list) else str(mentions))
         self.t_signataire.set_value(f.get("signataire", ""))
-        for p in list(self.pieces):
-            self.zone_pieces.remove_widget(p)
-        self.pieces = []
-        for p in f.get("pieces") or [{"nombre": "1", "sommaire": ""}]:
-            self.ajouter_ligne(p.get("nombre", ""), p.get("sommaire", ""))
+        self.jour = str(f.get("jour", "") or "")
+        mois = f.get("mois")
+        self.mois = mois if mois in modeles.MOIS else modeles.MOIS[datetime.date.today().month - 1]
+        self.annee = str(f.get("annee", "") or "")
+        self.lieu_date = f.get("lieu_date") or modeles.TYPES[type_f]["lieu_date"]
+        self._remplacer_pieces(f.get("pieces") or [{"nombre": "1", "sommaire": ""}])
         self.definir_type(type_f, maj_lieu=False)
+        self._maj_reference()
         self._maj_date()
         self.scroll.scroll_y = 1
 
@@ -647,7 +744,8 @@ class EcranSaisie(Screen):
     def _effacer_erreurs(self):
         for w in self._champs():
             w.set_error(False)
-        self.date.set_error(False)
+        if hasattr(self, "boite_date"):
+            self.boite_date.error = False
         for p in self.pieces:
             p.nombre.set_error(False)
             p.sommaire.set_error(False)
@@ -655,7 +753,8 @@ class EcranSaisie(Screen):
     def _widget_pour(self, cle):
         simples = {
             "dest_titre": self.t_dest_titre, "dest_ville": self.t_dest_ville,
-            "lieu_date": self.t_lieu, "signataire": self.t_signataire,
+            "signataire": self.t_signataire, "date": self.boite_date,
+            "lieu_date": self.boite_date,
         }
         if cle in simples:
             return simples[cle]
@@ -675,6 +774,10 @@ class EcranSaisie(Screen):
     def _signaler(self, erreurs):
         cible = None
         for cle, _msg in erreurs:
+            if cle in ("date", "lieu_date"):
+                self.boite_date.error = True
+                cible = cible or self.boite_date
+                continue
             w = self._widget_pour(cle)
             if w is None:
                 continue
@@ -683,9 +786,6 @@ class EcranSaisie(Screen):
             elif cle.startswith("piece."):
                 w.set_error(True)
                 cible = cible or self.pieces[int(cle.split(".")[1])]
-            elif cle == "date":
-                self.date.set_error(True)
-                cible = cible or self.date
             elif cle == "type":
                 cible = cible or w
             else:
@@ -726,13 +826,16 @@ class EcranSaisie(Screen):
 
     def _memoriser_carnet(self, f):
         try:
+            titre, attention, ville = f["dest_titre"], f.get("dest_attention", ""), f["dest_ville"]
+            prefixe = f.get("ref_prefixe") or modeles.REFERENCE_PREFIXE
+            suffixe = f.get("ref_suffixe") or modeles.REF_SUFFIXE_DEFAUT
             connus = {(d["titre"].strip().lower(), d["ville"].strip().lower())
                       for d in modeles.DESTINATAIRES}
-            if (f["dest_titre"].strip().lower(), f["dest_ville"].strip().lower()) not in connus:
-                stockage.ajouter_destinataire(f["dest_titre"], f["dest_attention"], f["dest_ville"])
+            if (titre.strip().lower(), ville.strip().lower()) not in connus:
+                stockage.ajouter_destinataire(titre, attention, ville, prefixe, suffixe)
             noms = {s["signataire"].strip().lower() for s in modeles.SIGNATAIRES}
             if f["signataire"].strip().lower() not in noms:
-                stockage.ajouter_signataire(f["signataire"], f["mentions"], f["emetteur"])
+                stockage.ajouter_signataire(f["signataire"], f["mentions"], f.get("emetteur", ""))
         except Exception as e:
             journal("carnet : %s" % e)
 

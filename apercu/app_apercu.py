@@ -79,6 +79,15 @@ class AppApercu(BordereauxApp):
         Clock.schedule_interval(self._capturer, INTERVALLE)
         return racine
 
+    def _ouvrir_accueil(self, *_):
+        # Suivi en direct : on ouvre directement le formulaire de saisie avec un
+        # modèle réellement pré-rempli (l'utilisateur reste libre de toucher la fenêtre).
+        try:
+            self.nouveau()
+            self.e_saisie.appliquer_modele("tresor_mandats")
+        except Exception:
+            pass
+
     def _capturer(self, *_):
         try:
             base = str(DOSSIER / "capture.png")

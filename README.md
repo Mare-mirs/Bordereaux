@@ -13,10 +13,22 @@ mairie, qui génère les bordereaux officiels de la Commune de Djidja en Word (`
   (touchez l'écran pour passer, fermeture automatique au bout de quelques secondes).
 - **Accueil** : deux grandes tuiles colorées (Transmission / Envoi de pièces),
   boutons **NOUVEAU BORDEREAU** et **MES BORDEREAUX**.
-- **Saisie** : 7 cartes colorées numérotées (Type, Référence, Destinataire, Date,
-  Pièces, Observation, Signataire). Chaque champ a son libellé, un exemple et une
-  phrase d'aide. Les champs obligatoires oubliés sont surlignés en rouge et listés
-  dans un message clair ; l'écran défile automatiquement vers le premier.
+- **Saisie** : 6 cartes colorées numérotées :
+  1. **Type de bordereau** (Transmission / Envoi) et bouton **PARTIR D'UN MODÈLE PRÉ-REMPLI** ;
+  2. **Destinataire** (liste, titre, attention, ville) avec la **référence automatique**
+     du courrier enregistrée sous chaque destinataire (plus rien à saisir) ;
+  3. **Pièces transmises** (nombre + sommaire, autant de lignes que nécessaire) ;
+  4. **Observation** (avec modèles de phrases) ;
+  5. **Signataire** (mentions + nom) ;
+  6. **Date du courrier**, tout en bas, simplifiée : le lieu et la date s'écrivent
+     automatiquement (« Djidja, le 29 décembre 2026 »), un bouton ouvre le calendrier.
+
+  Les **modèles prêts à l'emploi** (Trésorier, Contrôleur Financier, CNSS, Préfet,
+  Maire, CASCS, Receveur des Impôts…) reprennent vos bordereaux réels : type,
+  destinataire, référence, pièces, observation et signataire sont déjà remplis.
+  Choisir un destinataire de la liste propose aussi son modèle s'il existe.
+  Les champs obligatoires oubliés sont surlignés en rouge et listés dans un message
+  clair ; l'écran défile automatiquement vers le premier.
 - **Résultat** : partager, ouvrir le document, modifier ce bordereau, en créer un
   nouveau ou aller à l'historique.
 - **Historique** : recherche (destinataire, pièce, type), modification, partage et
@@ -35,9 +47,9 @@ mairie, qui génère les bordereaux officiels de la Commune de Djidja en Word (`
 ## Logique métier (inchangée)
 | Fichier | Rôle |
 |---|---|
-| `modeles.py` | **Textes officiels, destinataires, signataires, observations (à modifier en priorité)** |
+| `modeles.py` | **Textes officiels, destinataires, signataires, observations et modèles de bordereaux pré-remplis (à modifier en priorité)** |
 | `moteur.py` | Validation (`valider_details`, `valider`) + génération du `.docx` (sans lxml/python-docx) |
-| `stockage.py` | Historique `.json` (rouvrir/corriger) + carnet de destinataires/signataires |
+| `stockage.py` | Historique `.json` (rouvrir/corriger) + carnet de destinataires/signataires et références automatiques |
 | `partage.py` | Enregistrement dans Téléchargements, partage, ouverture |
 | `config.py` | Chemins Android / bureau |
 | `outils.py` | Journal, gestionnaire d'erreurs (l'application ne se ferme pas sur une erreur) |
@@ -53,7 +65,8 @@ python apercu/apercu_live.py
 ```
 
 Le script :
-1. lance l'application dans une **vraie fenêtre 360 × 640** sur le PC ;
+1. lance l'application dans une **vraie fenêtre 360 × 640** sur le PC, ouverte
+   directement sur le formulaire de saisie pré-rempli avec un modèle réel ;
 2. publie une capture plusieurs fois par seconde ;
 3. ouvre la page `http://127.0.0.1:8765` : un **cadre de téléphone** (bézel + encoche)
    y affiche l'écran courant, le nom de l'écran, la fenêtre ouverte, le nombre
